@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>5-a-side Fantasy Team Builder</title>
+<meta name="claude:search" content="A fantasy football team builder for a 5-a-side squad. Choose a formation (1-1-2, 1-2-1, 2-1-1 or 2-2), fill each slot with any player within a fixed-price budget, and see expected points per game. Includes a best-team optimiser, like a Fantasy Premier League squad picker.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f6f8f6;--card:#fff;--tx:#17231b;--mu:#5b6b60;--ac:#1f5130;--acx:#fff;--bd:#d9e1db;--ok:#1f7a3d;--bad:#b3261e;--chip:#e8efe9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1712;--card:#18231c;--tx:#e8f0ea;--mu:#9bb0a1;--ac:#4cc27a;--acx:#0f1712;--bd:#2a3a2f;--ok:#58d68d;--bad:#ff8a80;--chip:#223028}}
+:root[data-theme="dark"]{--bg:#0f1712;--card:#18231c;--tx:#e8f0ea;--mu:#9bb0a1;--ac:#4cc27a;--acx:#0f1712;--bd:#2a3a2f;--ok:#58d68d;--bad:#ff8a80;--chip:#223028}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:4px 0 2px}.sub{color:var(--mu);font-size:13px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px}.stats span{font-size:12px;color:var(--mu)}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label{font-size:13px;color:var(--mu)}
+input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+input[type=number]{width:72px}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--chip);color:var(--tx);border-radius:8px;padding:7px 11px}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+button:disabled{opacity:.4;cursor:not-allowed}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.pitch{margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.line{display:flex;gap:6px;justify-content:center}
+.slot{flex:1;max-width:150px;border:1px dashed var(--bd);border-radius:10px;min-height:78px;padding:6px 4px;text-align:center;font-size:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;cursor:pointer;background:var(--bg)}
+.slot.f{border-style:solid;background:var(--chip)}.slot.a{border:2px solid var(--ac)}.slot b{font-size:13px}
+.slot .x{font-size:11px;color:var(--bad);background:none;border:0;padding:0}
+.tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--chip);color:var(--mu)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+@media (max-width:520px){.h{display:none}th,td{padding:7px 4px}}
+th,td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--bd);font-size:13px;white-space:nowrap}
+th{color:var(--mu);font-weight:600;cursor:pointer;user-select:none}
+td:first-child,th:first-child{text-align:left}
+.sm{font-size:11px;color:var(--mu)}
+.msg{font-size:13px;color:var(--mu);margin-top:6px;min-height:18px}
+input[type=checkbox]{width:auto;margin-right:4px}
+</style></head><body><div class="w">
+<h1>5-a-side Team Builder</h1>
+<p class="sub">Choose a formation, tap a slot, then pick any player for it. Prices are fixed. Points per game are recalculated for the position you play each person in.</p>
+<div class="card">
+ <div class="stats"><div><b id="spent">£0.0m</b><span>Spent</span></div><div><b id="left">£40.0m</b><span>Left</span></div><div><b id="xp">0.0</b><span>Exp. pts / game</span></div></div>
+ <div class="chips" id="ff" style="margin-top:10px"></div>
+ <div class="pitch" id="pitch"></div>
+ <div class="row"><label>Budget £m <input type="number" id="bud" value="40" step="0.5" min="10" max="100"></label>
+ <button id="clr">Clear</button></div>
+ <div class="row" style="margin-top:8px"><label>Best team from players with at least <select id="mg"><option value="1">1</option><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select> games</label>
+ <button class="p" id="opt">Find best team</button></div>
+ <div class="msg" id="msg"></div>
+</div>
+<div class="card">
+ <div class="row" style="margin-bottom:8px"><input type="search" id="q" placeholder="Search player" style="flex:1;min-width:140px"><button id="rf">Reset filters</button></div>
+ <div class="chips" style="margin-bottom:8px"><button class="on" data-p="ALL">All</button><button data-p="GK">GK</button><button data-p="DEF">DEF</button><button data-p="MID">MID</button><button data-p="FWD">FWD</button></div>
+ <div class="row" style="margin-bottom:8px"><label>Max price <select id="mx"><option value="0">Any</option><option value="5">£5m</option><option value="6">£6m</option><option value="7">£7m</option><option value="8">£8m</option><option value="10">£10m</option><option value="12">£12m</option></select></label><label>Min games <select id="gm"><option value="0">Any</option><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="30">30</option></select></label><label><input type="checkbox" id="af"> Affordable only</label></div>
+ <div class="sm" style="margin-bottom:6px">Position chips use each player’s usual position.</div>
+ <div class="sm" id="hint" style="margin-bottom:6px"></div>
+ <div class="tw"><table><thead><tr><th data-k="n">Player</th><th data-k="price">Price</th><th data-k="sc" id="hsc">Pts/G</th><th data-k="apps">Apps</th><th data-k="g">G</th><th data-k="a" class="h">A</th><th data-k="cs" class="h">CS</th></tr></thead><tbody id="tb"></tbody></table></div>
+ <p class="sm">Scoring: 2 per appearance, goals 4/5/6 (FWD/MID/DEF-GK), assists 3, clean sheet 4 (DEF/GK) or 1 (MID), MOTM 3, own goal −2. Formation 2-2 is two defenders and two forwards. Pts/G is each player’s Years 2 to 4 record re-scored for the slot, so someone in an unfamiliar position is an estimate. Players under 10 games are a small sample.</p>
+</div></div>
+<script>
+const P=[{"n":"Arin","lp":"DEF","apps":35,"g":47,"a":21,"cs":2,"m":5,"og":1,"price":13.0},{"n":"Nathan","lp":"MID","apps":34,"g":48,"a":28,"cs":2,"m":10,"og":0,"price":13.0},{"n":"Wes","lp":"FWD","apps":55,"g":93,"a":38,"cs":3,"m":8,"og":0,"price":12.5},{"n":"Pranav","lp":"FWD","apps":7,"g":25,"a":5,"cs":0,"m":0,"og":0,"price":11.5},{"n":"Ben","lp":"MID","apps":33,"g":27,"a":10,"cs":1,"m":3,"og":0,"price":7.5},{"n":"Mo","lp":"MID","apps":1,"g":3,"a":2,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Ollie","lp":"MID","apps":1,"g":3,"a":1,"cs":0,"m":1,"og":0,"price":6.0},{"n":"Tom","lp":"MID","apps":56,"g":36,"a":27,"cs":3,"m":6,"og":1,"price":7.5},{"n":"Alvin","lp":"MID","apps":1,"g":2,"a":0,"cs":0,"m":1,"og":0,"price":6.0},{"n":"Vidip","lp":"MID","apps":10,"g":9,"a":1,"cs":1,"m":1,"og":0,"price":7.0},{"n":"Fynn","lp":"FWD","apps":16,"g":11,"a":11,"cs":2,"m":0,"og":0,"price":7.0},{"n":"Alex yr2","lp":"MID","apps":1,"g":2,"a":0,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Issiah","lp":"MID","apps":1,"g":2,"a":0,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Ujair","lp":"MID","apps":37,"g":18,"a":19,"cs":3,"m":2,"og":0,"price":6.5},{"n":"Lucas H","lp":"MID","apps":1,"g":0,"a":2,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Daniel V2","lp":"MID","apps":6,"g":4,"a":2,"cs":0,"m":0,"og":0,"price":6.5},{"n":"Tom M","lp":"MID","apps":1,"g":1,"a":0,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Mathys","lp":"MID","apps":1,"g":0,"a":1,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Ferran","lp":"MID","apps":3,"g":1,"a":1,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Sam yr2","lp":"MID","apps":1,"g":0,"a":0,"cs":0,"m":0,"og":0,"price":6.0},{"n":"Tristan","lp":"FWD","apps":2,"g":0,"a":0,"cs":0,"m":1,"og":0,"price":6.0},{"n":"Sam GK","lp":"GK","apps":4,"g":0,"a":1,"cs":1,"m":1,"og":0,"price":6.0},{"n":"Marcus","lp":"MID","apps":2,"g":0,"a":0,"cs":0,"m":0,"og":0,"price":5.5},{"n":"Alex","lp":"DEF","apps":38,"g":6,"a":19,"cs":1,"m":5,"og":0,"price":5.0},{"n":"James","lp":"FWD","apps":31,"g":12,"a":7,"cs":1,"m":3,"og":0,"price":5.0},{"n":"Henry","lp":"FWD","apps":17,"g":1,"a":5,"cs":1,"m":2,"og":0,"price":4.5},{"n":"Sandesh","lp":"MID","apps":2,"g":0,"a":0,"cs":0,"m":0,"og":9,"price":4.5},{"n":"Aiden","lp":"GK","apps":34,"g":2,"a":15,"cs":1,"m":3,"og":0,"price":6.0},{"n":"Daniel","lp":"GK","apps":16,"g":0,"a":2,"cs":1,"m":3,"og":2,"price":4.0}];
+const F={'1-1-2':{DEF:1,MID:1,FWD:2},'1-2-1':{DEF:1,MID:2,FWD:1},'2-1-1':{DEF:2,MID:1,FWD:1},'2-2':{DEF:2,MID:0,FWD:2}};
+const GP={FWD:4,MID:5,DEF:6,GK:6},CP={GK:4,DEF:4,MID:1,FWD:0};
+const sc=(p,pos)=>(2*p.apps+GP[pos]*p.g+3*p.a+CP[pos]*p.cs+3*p.m-2*p.og)/p.apps;
+let fm='1-1-2',S,act=0,sk='sc',sd=-1,fq='',fp='ALL',fmax=0,fgm=0,faff=false;
+const pass=p=>(!fq||p.n.toLowerCase().includes(fq))&&(fp==='ALL'||p.lp===fp)&&(!fmax||p.price<=fmax)&&p.apps>=fgm&&(!faff||cost(act)+p.price<=bud()+1e-9);
+const $=id=>document.getElementById(id),get=n=>P.find(p=>p.n===n);
+const mk=f=>{const o=[{pos:'GK'}];for(const k of['DEF','MID','FWD'])for(let i=0;i<F[f][k];i++)o.push({pos:k});return o};
+S=mk(fm);
+const money=v=>'£'+v.toFixed(1)+'m';
+const bud=()=>parseFloat($('bud').value)||0;
+const cost=ex=>S.reduce((s,x,i)=>s+(x.n&&i!==ex?get(x.n).price:0),0);
+const firstEmpty=()=>{const i=S.findIndex(x=>!x.n);return i<0?act:i};
+function setF(f){const pool=S.filter(x=>x.n),ns=mk(f);
+ ns.forEach(s=>{const i=pool.findIndex(o=>o.pos===s.pos);if(i>=0){s.n=pool[i].n;pool.splice(i,1)}});
+ ns.forEach(s=>{if(!s.n&&pool.length)s.n=pool.shift().n});
+ fm=f;S=ns;act=firstEmpty();$('msg').textContent='';render()}
+function render(){
+ const c=cost(-1),l=bud()-c;
+ $('spent').textContent=money(c);$('left').textContent=money(l);$('left').className=l<0?'bad':'ok';
+ $('xp').textContent=S.reduce((s,x)=>s+(x.n?sc(get(x.n),x.pos):0),0).toFixed(1);
+ $('ff').innerHTML=Object.keys(F).map(f=>`<button class="${fm===f?'on':''}" data-f="${f}">${f}</button>`).join('');
+ $('pitch').innerHTML=['FWD','MID','DEF','GK'].map(pos=>{
+  const cells=S.map((x,i)=>[x,i]).filter(([x])=>x.pos===pos);if(!cells.length)return'';
+  return '<div class="line">'+cells.map(([x,i])=>{const p=x.n&&get(x.n);
+   return `<div class="slot ${p?'f':''} ${i===act?'a':''}" data-s="${i}"><span class="tag">${pos}</span>`+(p?`<b>${p.n}</b><span class="sm">${money(p.price)} · ${sc(p,pos).toFixed(1)}</span><button class="x" data-r="${i}">remove</button>`:'<span class="sm">tap to fill</span>')+'</div>'}).join('')+'</div>'}).join('');
+ const ap=S[act].pos;
+ document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===fp));
+ $('hint').textContent='Choosing a '+ap+' (slot highlighted above). Pts/G shown for that position.';
+ const rows=P.map(p=>({...p,sc:sc(p,ap)})).filter(pass).sort((a,b)=>{const x=a[sk],y=b[sk];return(x>y?1:x<y?-1:0)*sd});
+ $('tb').innerHTML=!rows.length?'<tr><td colspan="7" class="sm">No players match these filters.</td></tr>':rows.map(p=>{
+  const at=S.findIndex(x=>x.n===p.n);let b;
+  if(at===act)b=`<button data-r="${act}">Remove</button>`;
+  else{const over=cost(act)+p.price>bud()+1e-9;
+   b=`<button class="p" data-a="${p.n}" ${over?'disabled':''}>${over?'Over budget':(at>=0?'Move here':'Pick')}</button>`}
+  return `<tr><td><b>${p.n}</b> <span class="tag">${p.lp}</span>${p.apps<10?' <span class="sm">small sample</span>':''}${at>=0&&at!==act?' <span class="sm">(in squad)</span>':''}<div style="margin-top:4px">${b}</div></td><td>${money(p.price)}</td><td>${p.sc.toFixed(1)}</td><td>${p.apps}</td><td>${p.g}</td><td class="h">${p.a}</td><td class="h">${p.cs}</td></tr>`}).join('');
+}
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.dataset.a){const at=S.findIndex(x=>x.n===t.dataset.a);if(at>=0)delete S[at].n;S[act].n=t.dataset.a;$('msg').textContent='';act=firstEmpty();render();$('pitch').scrollIntoView({behavior:'smooth',block:'center'})}
+ else if(t.dataset.r!==undefined){const i=+t.dataset.r;delete S[i].n;act=i;render()}
+ else if(t.dataset.p){fp=t.dataset.p;render()}
+ else if(t.dataset.f){setF(t.dataset.f)}
+ else if(t.closest('.slot')){act=+t.closest('.slot').dataset.s;render();$('hint').scrollIntoView({behavior:'smooth',block:'start'})}
+ else if(t.closest('th[data-k]')){const k=t.closest('th').dataset.k;sd=sk===k?-sd:(k==='n'?1:-1);sk=k;render()}
+});
+$('bud').onchange=render;
+$('q').oninput=e=>{fq=e.target.value.toLowerCase().trim();render()};
+$('mx').onchange=e=>{fmax=+e.target.value;render()};
+$('gm').onchange=e=>{fgm=+e.target.value;render()};
+$('af').onchange=e=>{faff=e.target.checked;render()};
+$('rf').onclick=()=>{fq='';fp='ALL';fmax=0;fgm=0;faff=false;$('q').value='';$('mx').value='0';$('gm').value='0';$('af').checked=false;render()};
+$('clr').onclick=()=>{S=mk(fm);act=0;$('msg').textContent='';render()};
+$('opt').onclick=()=>{
+ const m=+$('mg').value,B=bud(),el=P.filter(p=>p.apps>=m),pos=S.map(x=>x.pos),n=pos.length;
+ const M=el.map(p=>pos.map(q=>sc(p,q)));
+ let best=null;const used=new Set(),cur=[];
+ (function rec(i,c,s){
+  if(i===n){if(!best||s>best.s)best={s,t:cur.slice(),c};return}
+  for(let k=0;k<el.length;k++){if(used.has(k))continue;const nc=c+el[k].price;if(nc>B+1e-9)continue;
+   used.add(k);cur[i]=k;rec(i+1,nc,s+M[k][i]);used.delete(k)}
+ })(0,0,0);
+ if(!best){$('msg').textContent='No team fits that budget with those players.';return}
+ S=pos.map((q,i)=>({pos:q,n:el[best.t[i]].n}));act=0;
+ $('msg').textContent='Best '+fm+' team: '+best.s.toFixed(1)+' expected pts/game for '+money(best.c)+'.';render();
+};
+render();
+</script></body></html>
